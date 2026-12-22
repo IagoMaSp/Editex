@@ -5,6 +5,7 @@ import { api, type AutoCompile, type CompileResult, type Diagnostic, type Engine
 import { EditorManager } from "./editor/manager";
 import { startLsp } from "./editor/lsp";
 import { FIGURES_DIR } from "./editor/images";
+import { NOTEBOOK_TEMPLATE, NOTES_DIR, addInclude, noteStem, noteTemplate } from "./notes";
 import { parseMacros, setMathMacros } from "./editor/math";
 import { BUILTIN_SNIPPETS, parseUserSnippets, USER_SNIPPETS_TEMPLATE, type SnippetDef } from "./editor/snippets";
 
@@ -277,6 +278,36 @@ class AppState {
       await api.writeFile(this.root, SNIPPETS_FILE, USER_SNIPPETS_TEMPLATE);
     }
     await this.openFile(SNIPPETS_FILE);
+  }
+
+  /** Crea `clases/clase-<fecha>.tex`, lo incluye en el principal (creando un cuaderno si no hay) y lo abre. */
+  async newNote() {
+    const root = this.root;
+    if (!root) return;
+    const exists = (p: string) => api.readFile(root, p).then(() => true, () => false);
+    const now = new Date();
+    let path = `${NOTES_DIR}/${noteStem(now)}.tex`;
+    for (let n = 2; await exists(path); n++) path = `${NOTES_DIR}/${noteStem(now)}-${n}.tex`;
+
+    let main = this.settings.main;
+    if (!main) {
+      main = "main.tex";
+      if (await exists(main)) return this.notify("Ya hay un main.tex: elígelo como archivo principal en Ajustes");
+      await api.writeFile(root, main, NOTEBOOK_TEMPLATE);
+      this.settings.main = main;
+      await this.saveSettings();
+    }
+    const updated = addInclude(await this.text(main), path.replace(/\.tex$/, ""));
+    if (updated === null) return this.notify(`No se encontró \\end{document} en ${main}`);
+    await api.writeFile(root, path, noteTemplate(now));
+    if (this.editor.has(main)) {
+      this.editor.applyExternalEdit(main, updated); // deshacible desde el editor
+      await this.save(main);
+    } else await api.writeFile(root, main, updated);
+    await this.refreshTree();
+    await this.refreshOutline();
+    await this.refreshMacros();
+    await this.openFile(path, 3); // debajo del título, listo para escribir
   }
 
   /** Salta al siguiente/anterior error o advertencia (F8 / Shift+F8). */
