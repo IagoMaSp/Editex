@@ -26,6 +26,7 @@ import { editorTheme } from "./theme";
 import { fileUri } from "../platform";
 import { pasteImages } from "./images";
 import { mathPreview } from "./math";
+import { mathEditor } from "./mathedit";
 import { expandSnippet, snippetSource, type SnippetDef } from "./snippets";
 
 export interface EditorCallbacks {
@@ -143,7 +144,7 @@ export class EditorManager {
       ]),
       editorTheme,
       compileDiagnostics,
-      /\.tex$/.test(path) ? mathPreview(() => this.cb.mathPreview(), () => this.cb.mathInline()) : [],
+      /\.tex$/.test(path) ? [mathPreview(() => this.cb.mathPreview(), () => this.cb.mathInline()), mathEditor] : [],
       EditorState.languageData.of(() => [{ autocomplete: snippetSource(() => this.cb.snippets()) }]),
       /\.(tex|txt|md)$/.test(path) ? spellChecker(() => this.cb.spellLang(), (req) => this.onSpellMenu?.(req)) : [],
       /\.tex$/.test(path) ? pasteImages((stem, ext, data) => this.cb.saveImage(stem, ext, data)) : [],
