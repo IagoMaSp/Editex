@@ -38,6 +38,7 @@ export interface EditorCallbacks {
   saveImage(stem: string, ext: string, data: Uint8Array): Promise<string | null>;
   snippets(): SnippetDef[];
   mathPreview(): boolean;
+  mathInline(): boolean;
   onNextProblem(dir: 1 | -1): void;
 }
 
@@ -142,7 +143,7 @@ export class EditorManager {
       ]),
       editorTheme,
       compileDiagnostics,
-      /\.tex$/.test(path) ? mathPreview(() => this.cb.mathPreview()) : [],
+      /\.tex$/.test(path) ? mathPreview(() => this.cb.mathPreview(), () => this.cb.mathInline()) : [],
       EditorState.languageData.of(() => [{ autocomplete: snippetSource(() => this.cb.snippets()) }]),
       /\.(tex|txt|md)$/.test(path) ? spellChecker(() => this.cb.spellLang(), (req) => this.onSpellMenu?.(req)) : [],
       /\.tex$/.test(path) ? pasteImages((stem, ext, data) => this.cb.saveImage(stem, ext, data)) : [],
