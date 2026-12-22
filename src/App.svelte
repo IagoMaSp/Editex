@@ -150,7 +150,7 @@
       c("Editar mis snippets del proyecto", () => app.editUserSnippets()),
       c(`${app.settings.mathPreview ? "Desactivar" : "Activar"} vista previa de fórmulas`, () => setSetting("mathPreview", !app.settings.mathPreview)),
       c("Insertar símbolo…", () => (ui.palette = "symbols"), kbd("Ctrl+Shift+M")),
-      c("Nuevo apunte (clase de hoy)", () => app.newNote(), undefined, "clases/clase-<fecha>.tex, incluido en el principal"),
+      c("Nuevo apunte (clase de hoy)", () => app.newNote(), "clases/clase-<fecha>.tex, incluido en el principal"),
       c(`${app.settings.mathInline ? "Desactivar" : "Activar"} modo apuntes (fórmulas dibujadas)`, () => setSetting("mathInline", !app.settings.mathInline)),
       c("Ir al siguiente error", () => app.nextProblem(1), "F8"),
       c("Ir al error anterior", () => app.nextProblem(-1), "Shift+F8"),
