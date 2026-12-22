@@ -18,6 +18,7 @@ export interface ProjectSettings {
   precompiledPreamble: boolean;
   draftImages: boolean;
   mathPreview: boolean;
+  mathInline: boolean;
 }
 
 const DEFAULT_SETTINGS: ProjectSettings = {
@@ -30,6 +31,7 @@ const DEFAULT_SETTINGS: ProjectSettings = {
   precompiledPreamble: false,
   draftImages: false,
   mathPreview: true,
+  mathInline: false,
 };
 
 const SETTINGS_FILE = ".editex/settings.json";
@@ -138,6 +140,7 @@ class AppState {
     spellLang: () => this.settings.spellLang,
     snippets: () => this.snippets,
     mathPreview: () => this.settings.mathPreview,
+    mathInline: () => this.settings.mathInline,
     onNextProblem: (dir) => void this.nextProblem(dir),
     saveImage: async (stem, ext, data) => {
       if (!this.root) return null;
@@ -213,6 +216,9 @@ class AppState {
   }
 
   async saveSettings() {
+    // Re-evalúa las decoraciones de fórmulas (dependen de los ajustes, no del documento).
+    const v = this.editor.view;
+    v?.dispatch({ selection: v.state.selection });
     if (!this.root) return;
     await api.writeFile(this.root, SETTINGS_FILE, JSON.stringify(this.settings, null, 2));
   }

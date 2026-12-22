@@ -54,6 +54,10 @@
     <input type="checkbox" bind:checked={app.settings.mathPreview} onchange={() => changed()} />
     <span>Vista previa de fórmulas<small>Muestra la fórmula renderizada al poner el cursor o el ratón encima.</small></span>
   </label>
+  <label class="check">
+    <input type="checkbox" bind:checked={app.settings.mathInline} onchange={() => changed()} />
+    <span>Modo apuntes<small>Dibuja las fórmulas en el propio texto; la que tiene el cursor se ve como código.</small></span>
+  </label>
   <button class="link" onclick={() => (onclose(), app.editUserSnippets())}>Editar mis snippets…</button>
   <h4>Velocidad</h4>
   <label class="check">

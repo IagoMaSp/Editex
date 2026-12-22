@@ -1,8 +1,8 @@
 // Vista previa de fórmulas con KaTeX: al poner el cursor (o el ratón) sobre matemáticas.
 import katex from "katex";
 import "katex/dist/katex.min.css";
-import { StateField, type EditorState, type Extension } from "@codemirror/state";
-import { EditorView, hoverTooltip, showTooltip, type Tooltip } from "@codemirror/view";
+import { RangeSetBuilder, StateField, type EditorState, type Extension } from "@codemirror/state";
+import { Decoration, EditorView, WidgetType, hoverTooltip, showTooltip, type DecorationSet, type Tooltip } from "@codemirror/view";
 
 export interface MathRange {
   from: number;
@@ -75,30 +75,23 @@ function toKatex(env: string, body: string): string {
   return `\\begin{${target}}${content}\\end{${target}}`;
 }
 
-/** Busca un entorno matemático que contenga `pos`. */
-function findEnv(doc: string, offset: number, pos: number): MathRange | null {
+/** Entornos matemáticos completos de `doc` (que empieza en `offset`), en orden. */
+function* envs(doc: string, offset: number): Generator<MathRange> {
   let open: { env: string; at: number; inner: number } | null = null;
-  ENV_RE.lastIndex = 0;
+  const re = new RegExp(ENV_RE);
   let m: RegExpExecArray | null;
-  while ((m = ENV_RE.exec(doc))) {
+  while ((m = re.exec(doc))) {
     const at = offset + m.index;
-    if (m[1] === "begin") {
-      if (at > pos) break;
-      open = { env: m[2], at, inner: at + m[0].length };
-    } else if (open && m[2] === open.env) {
-      const end = at + m[0].length;
-      if (pos >= open.at && pos <= end) {
-        return { from: open.at, to: end, tex: toKatex(open.env, doc.slice(open.inner - offset, at - offset)), display: true };
-      }
+    if (m[1] === "begin") open = { env: m[2], at, inner: at + m[0].length };
+    else if (open && m[2] === open.env) {
+      yield { from: open.at, to: at + m[0].length, tex: toKatex(open.env, doc.slice(open.inner - offset, at - offset)), display: true };
       open = null;
     }
   }
-  return null;
 }
 
-/** Busca \[...\], $$...$$ o $...$ alrededor de `pos` dentro del texto `doc` (que empieza en `offset`). */
-function findDelimited(doc: string, offset: number, pos: number): MathRange | null {
-  const rel = pos - offset;
+/** \[...\], $$...$$, \(...\) y $...$ de `doc` (que empieza en `offset`), en orden. */
+function* delimited(doc: string, offset: number): Generator<MathRange> {
   let i = 0;
   while (i < doc.length) {
     const c = doc[i];
@@ -121,7 +114,6 @@ function findDelimited(doc: string, offset: number, pos: number): MathRange | nu
       close = open;
     }
     if (!open) {
-      if (i > rel) break;
       i++;
       continue;
     }
@@ -146,19 +138,28 @@ function findDelimited(doc: string, offset: number, pos: number): MathRange | nu
       continue;
     }
     const stop = end + close.length;
-    if (rel >= i && rel <= stop) {
-      return {
-        from: offset + i,
-        to: offset + stop,
-        tex: doc.slice(i + open.length, end),
-        display: open === "$$" || open === "\\[",
-      };
-    }
-    if (i > rel) break;
+    yield { from: offset + i, to: offset + stop, tex: doc.slice(i + open.length, end), display: open === "$$" || open === "\\[" };
     i = stop;
+  }
+}
+
+/** Primera fórmula que contiene `pos`; corta en cuanto las fórmulas empiezan después. */
+function containing(it: Iterable<MathRange>, pos: number): MathRange | null {
+  for (const r of it) {
+    if (r.from > pos) break;
+    if (pos <= r.to) return r;
   }
   return null;
 }
+
+/** Todas las fórmulas no vacías de `text` (que empieza en `offset`); los entornos ganan a `$` solapados. */
+export function scanMath(text: string, offset: number): MathRange[] {
+  const out = [...envs(text, offset)];
+  for (const r of delimited(text, offset)) if (!out.some((e) => r.from < e.to && e.from < r.to)) out.push(r);
+  return out.filter((r) => r.tex.trim()).sort((a, b) => a.from - b.from);
+}
+
+
 
 export function findMath(state: EditorState, pos: number): MathRange | null {
   // Solo una ventana alrededor del cursor: barato incluso en documentos grandes.
@@ -167,13 +168,13 @@ export function findMath(state: EditorState, pos: number): MathRange | null {
   const start = state.doc.lineAt(from).from;
   const to = Math.min(state.doc.length, pos + WINDOW);
   const text = state.sliceDoc(start, to);
-  const found = findEnv(text, start, pos) ?? findDelimited(text, start, pos);
+  const found = containing(envs(text, start), pos) ?? containing(delimited(text, start), pos);
   return found && found.tex.trim() ? found : null;
 }
 
-function render(range: MathRange): HTMLElement {
-  const dom = document.createElement("div");
-  dom.className = "cm-math-preview";
+function render(range: MathRange, tag = "div", cls = "cm-math-preview"): HTMLElement {
+  const dom = document.createElement(tag);
+  dom.className = cls;
   katex.render(range.tex, dom, {
     displayMode: range.display,
     throwOnError: false,
@@ -204,12 +205,56 @@ const cursorMath = (enabled: () => boolean) =>
     provide: (f) => showTooltip.from(f, (v) => v?.tooltip ?? null),
   });
 
-export function mathPreview(enabled: () => boolean): Extension {
+class MathWidget extends WidgetType {
+  constructor(readonly range: MathRange) {
+    super();
+  }
+  eq(other: MathWidget) {
+    return other.range.tex === this.range.tex && other.range.display === this.range.display;
+  }
+  toDOM() {
+    return render(this.range, "span", this.range.display ? "cm-math-inline cm-math-block" : "cm-math-inline");
+  }
+  ignoreEvent() {
+    return false; // el clic llega al editor y coloca el cursor, que revela el código
+  }
+}
+
+/** Fórmulas dibujadas en el propio texto (modo apuntes); la que toca el cursor o la selección se ve como código. */
+const inlineMath = (enabled: () => boolean) => {
+  const build = (state: EditorState, ranges: MathRange[]): DecorationSet => {
+    if (!enabled()) return Decoration.none;
+    const sel = state.selection.ranges;
+    const b = new RangeSetBuilder<Decoration>();
+    for (const r of ranges) {
+      if (sel.some((s) => s.from <= r.to && s.to >= r.from)) continue;
+      b.add(r.from, r.to, Decoration.replace({ widget: new MathWidget(r) }));
+    }
+    return b.finish();
+  };
+  // shortcut: escanea el documento entero en cada cambio; si pesa en documentos enormes, limitar al viewport.
+  return StateField.define<{ ranges: MathRange[]; deco: DecorationSet }>({
+    create(state) {
+      const ranges = scanMath(state.doc.toString(), 0);
+      return { ranges, deco: build(state, ranges) };
+    },
+    update(value, tr) {
+      if (!tr.docChanged && !tr.selection) return value;
+      const ranges = tr.docChanged ? scanMath(tr.state.doc.toString(), 0) : value.ranges;
+      return { ranges, deco: build(tr.state, ranges) };
+    },
+    provide: (f) => [EditorView.decorations.from(f, (v) => v.deco), EditorView.atomicRanges.from(f, (v) => () => v.deco)],
+  });
+};
+
+export function mathPreview(enabled: () => boolean, inline: () => boolean): Extension {
   return [
     cursorMath(enabled),
+    inlineMath(inline),
     hoverTooltip(
       (view, pos) => {
-        if (!enabled()) return null;
+        // Con las fórmulas ya dibujadas en el texto, el tooltip al pasar el ratón sobra.
+        if (!enabled() || inline()) return null;
         const range = findMath(view.state, pos);
         const head = view.state.selection.main.head;
         // Si el cursor ya está dentro, ya se muestra la vista previa.
@@ -227,6 +272,27 @@ export function mathPreview(enabled: () => boolean): Extension {
         color: "var(--text-strong)",
       },
       ".cm-math-preview .katex-display": { margin: "0" },
+      ".cm-math-inline": {
+        cursor: "pointer",
+        color: "var(--text-strong)",
+        fontSize: "1.1em",
+        padding: "0 2px",
+        borderRadius: "var(--radius-sm)",
+        transition: "background var(--duration) var(--ease)",
+      },
+      ".cm-math-inline:hover": { background: "var(--bg-hover)" },
+      ".cm-math-block": {
+        display: "block",
+        textAlign: "center",
+        fontSize: "1.2em",
+        padding: "10px 8px",
+        margin: "2px 0",
+        borderRadius: "var(--radius)",
+        overflowX: "auto",
+        overflowY: "hidden",
+      },
+      ".cm-math-block .katex-display": { margin: "0" },
+      ".cm-math-inline .katex-error": { color: "var(--danger)", fontFamily: "var(--font-mono)", fontSize: "0.85em" },
     }),
   ];
 }
