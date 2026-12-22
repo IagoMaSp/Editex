@@ -113,6 +113,7 @@ export const api = {
   outline: (root: string, main: string) => invoke<OutlineItem[]>("outline", { root, main }),
   importZip: (zipPath: string, dest: string) => invoke<string>("import_zip", { zipPath, dest }),
   exportZip: (root: string, zipPath: string) => invoke<void>("export_zip", { root, zipPath }),
+  savePdf: (root: string, pdf: string, target: string) => invoke<void>("save_pdf", { root, pdf, target }),
   watchProject: (root: string) => invoke<void>("watch_project", { root }),
   compile: (req: CompileRequest) => invoke<CompileResult>("compile", { req }),
   cancelCompile: () => invoke<void>("cancel_compile"),

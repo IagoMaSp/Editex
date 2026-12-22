@@ -362,6 +362,16 @@ pub fn export_zip(root: String, zip_path: String) -> Result<(), String> {
     Ok(())
 }
 
+/// Copia el PDF compilado (que está en `.editex/` del proyecto) a la ruta elegida por el usuario.
+#[tauri::command]
+pub fn save_pdf(root: String, pdf: String, target: String) -> Result<(), String> {
+    // El webview puede invocar comandos: solo copiar PDFs generados por nosotros, y solo a un .pdf.
+    if !Path::new(&pdf).starts_with(Path::new(&root).join(".editex")) || !target.to_lowercase().ends_with(".pdf") {
+        return Err("Ruta de PDF no válida".into());
+    }
+    fs::copy(&pdf, &target).map(|_| ()).map_err(|e| format!("{target}: {e}"))
+}
+
 /// Observa el proyecto y emite `fs-changed` con las rutas relativas modificadas.
 #[tauri::command]
 pub fn watch_project(app: AppHandle, state: State<WatcherState>, root: String) -> Result<(), String> {
