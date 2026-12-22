@@ -39,6 +39,7 @@ pub fn run() {
             project::outline,
             project::import_zip,
             project::export_zip,
+            project::save_pdf,
             project::watch_project,
             platform::check_tex,
             compile::compile,

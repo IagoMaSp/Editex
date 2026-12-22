@@ -67,6 +67,18 @@
     );
   }
 
+  async function savePdf() {
+    if (!app.root || !app.pdfPath) return app.notify("Compila primero para generar el PDF");
+    const target = await save({ defaultPath: `${app.root}/${basename(app.pdfPath)}`, filters: [{ name: "PDF", extensions: ["pdf"] }] });
+    if (!target) return;
+    await api.savePdf(app.root, app.pdfPath, target).then(
+      () => app.notify("PDF guardado"),
+      (e) => app.notify(`No se pudo guardar el PDF: ${e}`),
+    );
+  }
+
+  let fileMenu = $state(false);
+
   function drag(kind: "sidebar" | "pdf" | "ai") {
     return (e: PointerEvent) => {
       e.preventDefault();
@@ -155,6 +167,8 @@
       c("Abrir carpeta…", openFolder, kbd("Ctrl+O")),
       c("Importar ZIP de Overleaf…", importZip),
       c("Exportar proyecto como ZIP…", exportZip),
+      c("Guardar PDF como…", savePdf),
+      c("Guardar todo", () => app.saveAll()),
     ];
   });
 
@@ -289,7 +303,7 @@
   }
 </script>
 
-<svelte:window onkeydown={onKey} />
+<svelte:window onkeydown={onKey} onclick={() => (fileMenu = false)} />
 
 {#if !app.root}
   <div class="welcome">
@@ -325,9 +339,22 @@
         <span class="sep" aria-hidden="true">/</span>
         <span class="project" title={app.root}>{projectName}</span>
         <nav class="menu">
-          <button onclick={openFolder}>Abrir</button>
-          <button onclick={importZip}>Importar ZIP</button>
-          <button onclick={exportZip}>Exportar ZIP</button>
+          <button class:on={fileMenu} aria-haspopup="menu" aria-expanded={fileMenu} onclick={(e) => { e.stopPropagation(); fileMenu = !fileMenu; }}>Archivo ▾</button>
+          {#if fileMenu}
+            <div class="dropdown" role="menu">
+              <button role="menuitem" onclick={openFolder}>Abrir carpeta…<kbd>{kbd("Ctrl+O")}</kbd></button>
+              {#each app.recents.filter((r) => r !== app.root).slice(0, 5) as r (r)}
+                <button role="menuitem" class="recent" title={r} onclick={() => app.openProject(r)}>{basename(r)}</button>
+              {/each}
+              <hr />
+              <button role="menuitem" onclick={() => app.saveActive()}>Guardar<kbd>{kbd("Ctrl+S")}</kbd></button>
+              <button role="menuitem" onclick={() => app.saveAll()}>Guardar todo</button>
+              <button role="menuitem" disabled={!app.pdfPath} onclick={savePdf}>Guardar PDF como…</button>
+              <hr />
+              <button role="menuitem" onclick={importZip}>Importar ZIP de Overleaf…</button>
+              <button role="menuitem" onclick={exportZip}>Exportar proyecto como ZIP…</button>
+            </div>
+          {/if}
         </nav>
       </div>
 
@@ -609,6 +636,53 @@
     display: flex;
     gap: 2px;
     margin-left: var(--space-2);
+    position: relative;
+  }
+  .menu button.on {
+    background: var(--bg-hover);
+    color: var(--text-primary);
+  }
+  .dropdown {
+    position: absolute;
+    top: calc(100% + var(--space-1));
+    left: 0;
+    z-index: 50;
+    min-width: 240px;
+    display: flex;
+    flex-direction: column;
+    padding: var(--space-1);
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-popover);
+  }
+  .menu .dropdown button {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-4);
+    text-align: left;
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius);
+    color: var(--text-primary);
+  }
+  .menu .dropdown button:disabled {
+    color: var(--text-muted);
+    background: none;
+  }
+  .menu .dropdown .recent {
+    padding-left: var(--space-5);
+    color: var(--text-secondary);
+  }
+  .dropdown kbd {
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: var(--fs-xs);
+  }
+  .dropdown hr {
+    border: none;
+    border-top: 1px solid var(--border-subtle);
+    margin: var(--space-1) 0;
   }
   .menu button {
     border: none;
