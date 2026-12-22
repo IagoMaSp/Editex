@@ -24,6 +24,15 @@ export const BUILTIN_SNIPPETS: SnippetDef[] = [
   { prefix: "enum", description: "Lista numerada", body: "\\begin{enumerate}\n\t\\item ${1}\n\\end{enumerate}${0}" },
   { prefix: "mini", description: "Dos columnas (minipage)", body: "\\begin{minipage}{0.48\\textwidth}\n\t${1}\n\\end{minipage}\\hfill\n\\begin{minipage}{0.48\\textwidth}\n\t${2}\n\\end{minipage}${0}" },
   // Estructura
+  // Apuntes (entornos de la plantilla de cuaderno; necesitan amsthm y \newtheorem)
+  { prefix: "teo", description: "Teorema", body: "\\begin{teorema}${1}\n\t${2}\n\\end{teorema}${0}" },
+  { prefix: "lema", description: "Lema", body: "\\begin{lema}\n\t${1}\n\\end{lema}${0}" },
+  { prefix: "prop", description: "Proposición", body: "\\begin{proposicion}\n\t${1}\n\\end{proposicion}${0}" },
+  { prefix: "cor", description: "Corolario", body: "\\begin{corolario}\n\t${1}\n\\end{corolario}${0}" },
+  { prefix: "defi", description: "Definición", body: "\\begin{definicion}${1}\n\t${2}\n\\end{definicion}${0}" },
+  { prefix: "ej", description: "Ejemplo", body: "\\begin{ejemplo}\n\t${1}\n\\end{ejemplo}${0}" },
+  { prefix: "obs", description: "Observación", body: "\\begin{observacion}\n\t${1}\n\\end{observacion}${0}" },
+  { prefix: "dem", description: "Demostración", body: "\\begin{proof}\n\t${1}\n\\end{proof}${0}" },
   { prefix: "cap", description: "Capítulo", body: "\\chapter{${1}}\n\\label{cap:${2}}\n${0}" },
   { prefix: "sec", description: "Sección", body: "\\section{${1}}\n\\label{sec:${2}}\n${0}" },
   { prefix: "ssec", description: "Subsección", body: "\\subsection{${1}}\n\\label{sec:${2}}\n${0}" },
@@ -68,9 +77,9 @@ export const USER_SNIPPETS_TEMPLATE = `{
     "description": "Ley de Newton",
     "body": "\\\\vec{F} = m \\\\vec{a}"
   },
-  "teo": {
-    "description": "Teorema",
-    "body": ["\\\\begin{teorema}", "\\t\${1}", "\\\\end{teorema}\${0}"]
+  "sol": {
+    "description": "Solución con recuadro",
+    "body": ["\\\\[", "\\t\\\\boxed{\${1}}", "\\\\]\${0}"]
   }
 }
 `;
