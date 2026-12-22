@@ -98,6 +98,8 @@ function openAtCursor(view: EditorView): boolean {
 export const mathEditor: Extension = [
   editorField,
   Prec.high(keymap.of([{ key: "Mod-m", run: openAtCursor }])),
+  // Ctrl+Shift+M es la paleta de símbolos (App.svelte): que CodeMirror no la tome por Ctrl+M (p. ej. con Bloq Mayús).
+  Prec.highest(EditorView.domEventHandlers({ keydown: (e) => e.code === "KeyM" && e.shiftKey && (e.ctrlKey || e.metaKey) })),
   EditorView.baseTheme({
     ".cm-math-editor": { padding: "8px", minWidth: "320px", maxWidth: "640px" },
     ".cm-math-editor math-field": { display: "block", width: "100%", fontSize: "1.25em" },

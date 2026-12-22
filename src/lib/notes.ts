@@ -10,6 +10,7 @@ export const NOTEBOOK_TEMPLATE = String.raw`\documentclass[11pt,a4paper]{article
 \usepackage{lmodern}
 \usepackage[margin=2.5cm]{geometry}
 \usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{tikz-cd}
 \usepackage{hyperref}
 
 \theoremstyle{plain}

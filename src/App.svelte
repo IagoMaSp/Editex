@@ -20,6 +20,7 @@
   import { isTextFile } from "./lib/store.svelte";
   import { FIGURES_DIR, IMAGE_EXT, insertFigure } from "./lib/editor/images";
   import { recheckSpelling } from "./lib/editor/spell";
+  import { SYMBOLS, insertSymbol } from "./lib/editor/symbols";
   import { snippet } from "@codemirror/autocomplete";
   import { getCurrentWebview } from "@tauri-apps/api/webview";
   import type { Engine, FileNode, SpellLang, AutoCompile } from "./lib/api";
@@ -148,6 +149,7 @@
       c("Insertar snippet…", () => (ui.palette = "snippets"), "o escribe el prefijo + Tab"),
       c("Editar mis snippets del proyecto", () => app.editUserSnippets()),
       c(`${app.settings.mathPreview ? "Desactivar" : "Activar"} vista previa de fórmulas`, () => setSetting("mathPreview", !app.settings.mathPreview)),
+      c("Insertar símbolo…", () => (ui.palette = "symbols"), kbd("Ctrl+Shift+M")),
       c("Nuevo apunte (clase de hoy)", () => app.newNote(), undefined, "clases/clase-<fecha>.tex, incluido en el principal"),
       c(`${app.settings.mathInline ? "Desactivar" : "Activar"} modo apuntes (fórmulas dibujadas)`, () => setSetting("mathInline", !app.settings.mathInline)),
       c("Ir al siguiente error", () => app.nextProblem(1), "F8"),
@@ -195,6 +197,14 @@
         }))
       : [],
   );
+
+  const symbolItems: PaletteItem[] = SYMBOLS.map(([latex, glyph, names]) => ({
+    label: `${glyph}   ${names}`,
+    detail: latex,
+    run: () => {
+      if (app.editor.view && app.active) insertSymbol(app.editor.view, latex);
+    },
+  }));
 
   /** Archivos arrastrados desde el gestor de archivos del sistema. */
   async function onOsDrop(paths: string[], x: number, y: number) {
@@ -266,6 +276,11 @@
     if (key === "f" && e.shiftKey) {
       e.preventDefault();
       openSearch();
+      return;
+    }
+    if (key === "m" && e.shiftKey) {
+      e.preventDefault();
+      ui.palette = "symbols";
       return;
     }
     // Dentro del editor el resto de atajos los gestiona CodeMirror.
@@ -407,6 +422,8 @@
   <CommandPalette items={commands} placeholder="Escribe un comando…" onclose={() => (ui.palette = null)} />
 {:else if ui.palette === "snippets"}
   <CommandPalette items={snippetItems} placeholder="Insertar snippet…" onclose={() => (ui.palette = null)} />
+{:else if ui.palette === "symbols"}
+  <CommandPalette items={symbolItems} placeholder="Buscar símbolo por nombre (alfa, pertenece, implica…)" onclose={() => (ui.palette = null)} />
 {:else if ui.palette === "files"}
   <CommandPalette items={fileItems} placeholder="Ir a archivo o sección…" onclose={() => (ui.palette = null)} />
 {/if}
