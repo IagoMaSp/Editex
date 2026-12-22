@@ -1,7 +1,7 @@
 <script lang="ts">
   import { basename, kbd } from "./lib/platform";
   import { open, save } from "@tauri-apps/plugin-dialog";
-  import { onMount, tick } from "svelte";
+  import { onMount } from "svelte";
   import { api } from "./lib/api";
   import { app } from "./lib/store.svelte";
   import Editor from "./lib/editor/Editor.svelte";
@@ -17,7 +17,6 @@
   import SearchPanel from "./lib/panels/SearchPanel.svelte";
   import CommandPalette, { type PaletteItem } from "./lib/CommandPalette.svelte";
   import { theme } from "./lib/theme.svelte";
-  import Icon from "./lib/Icon.svelte";
   import { isTextFile } from "./lib/store.svelte";
   import { FIGURES_DIR, IMAGE_EXT, insertFigure } from "./lib/editor/images";
   import { recheckSpelling } from "./lib/editor/spell";
@@ -110,13 +109,9 @@
     return nodes.flatMap((n) => (n.is_dir ? allFiles(n.children) : [n.path]));
   }
 
-  async function openSearch() {
+  function openSearch() {
     ui.sidebar = true;
-    if (!ui.search) ui.search = true; // Al montarse, el panel enfoca su campo.
-    else {
-      await tick();
-      document.querySelector<HTMLInputElement>(".search-section input")?.select();
-    }
+    ui.sideTab = "search";
   }
 
   async function setSetting<K extends keyof typeof app.settings>(key: K, value: (typeof app.settings)[K]) {
@@ -126,7 +121,7 @@
   }
 
   const commands = $derived.by((): PaletteItem[] => {
-    const c = (label: string, run: () => unknown, shortcut?: string, detail?: string): PaletteItem => ({ label, shortcut, detail, run: () => void run() });
+    const c = (label: string, run: () => unknown, detail?: string): PaletteItem => ({ label, detail, kind: "›", run: () => void run() });
     const engines: [Engine, string][] = [["pdflatex", "pdfLaTeX"], ["xelatex", "XeLaTeX"], ["lualatex", "LuaLaTeX"]];
     const langs: [SpellLang, string][] = [["es+en", "español + inglés"], ["es", "español"], ["en", "inglés"], ["off", "desactivada"]];
     const autos: [AutoCompile, string][] = [["off", "nunca"], ["save", "al guardar"], ["idle", "al dejar de escribir"]];
@@ -148,14 +143,14 @@
       c("Mostrar esquema", () => ((ui.sidebar = true), (ui.sideTab = "outline"))),
       c(`Cambiar tema (ahora: ${theme.label.replace("Tema: ", "")})`, () => theme.cycle()),
       c(`${app.settings.fastMode ? "Desactivar" : "Activar"} modo rápido`, () => setSetting("fastMode", !app.settings.fastMode)),
-      ...engines.map(([e, name]) => c(`Motor: ${name}`, () => setSetting("engine", e), undefined, app.settings.engine === e ? "actual" : undefined)),
-      ...langs.map(([l, name]) => c(`Ortografía: ${name}`, () => setSetting("spellLang", l), undefined, app.settings.spellLang === l ? "actual" : undefined)),
-      ...autos.map(([a, name]) => c(`Compilar automáticamente: ${name}`, () => setSetting("autoCompile", a), undefined, app.settings.autoCompile === a ? "actual" : undefined)),
-      c("Insertar snippet…", () => (ui.palette = "snippets"), undefined, "o escribe el prefijo + Tab"),
+      ...engines.map(([e, name]) => c(`Motor: ${name}`, () => setSetting("engine", e), app.settings.engine === e ? "actual" : undefined)),
+      ...langs.map(([l, name]) => c(`Ortografía: ${name}`, () => setSetting("spellLang", l), app.settings.spellLang === l ? "actual" : undefined)),
+      ...autos.map(([a, name]) => c(`Compilar automáticamente: ${name}`, () => setSetting("autoCompile", a), app.settings.autoCompile === a ? "actual" : undefined)),
+      c("Insertar snippet…", () => (ui.palette = "snippets"), "o escribe el prefijo + Tab"),
       c("Editar mis snippets del proyecto", () => app.editUserSnippets()),
       c(`${app.settings.mathPreview ? "Desactivar" : "Activar"} vista previa de fórmulas`, () => setSetting("mathPreview", !app.settings.mathPreview)),
       c("Insertar símbolo…", () => (ui.palette = "symbols"), kbd("Ctrl+Shift+M")),
-      c("Nuevo apunte (clase de hoy)", () => app.newNote(), undefined, "clases/clase-<fecha>.tex, incluido en el principal"),
+      c("Nuevo apunte (clase de hoy)", () => app.newNote(), "clases/clase-<fecha>.tex, incluido en el principal"),
       c(`${app.settings.mathInline ? "Desactivar" : "Activar"} modo apuntes (fórmulas dibujadas)`, () => setSetting("mathInline", !app.settings.mathInline)),
       c("Ir al siguiente error", () => app.nextProblem(1), "F8"),
       c("Ir al error anterior", () => app.nextProblem(-1), "Shift+F8"),
@@ -175,11 +170,11 @@
   const fileItems = $derived.by((): PaletteItem[] => {
     const files: PaletteItem[] = allFiles(app.files)
       .filter(isTextFile)
-      .map((f) => ({ label: f.split("/").pop()!, detail: f, icon: "fileText", run: () => app.openFile(f) }));
+      .map((f) => ({ label: f.split("/").pop()!, detail: f, kind: "T", run: () => app.openFile(f) }));
     const sections: PaletteItem[] = app.outline.map((o) => ({
       label: o.title || "(sin título)",
       detail: `${o.file}:${o.line}`,
-      icon: "hash",
+      kind: "§",
       run: () => app.openFile(o.file, o.line),
     }));
     return [...files, ...sections];
@@ -191,7 +186,7 @@
       ? app.snippets.map((s) => ({
           label: s.prefix,
           detail: s.description,
-          icon: "code",
+          kind: "✎",
           run: () => {
             const view = app.editor.view;
             if (!view || !app.active) return;
@@ -280,7 +275,7 @@
     }
     if (key === "f" && e.shiftKey) {
       e.preventDefault();
-      void openSearch();
+      openSearch();
       return;
     }
     if (key === "m" && e.shiftKey) {
@@ -307,7 +302,7 @@
 
 {#if !app.root}
   <div class="welcome">
-    <button class="icon theme" title={theme.label} aria-label={theme.label} onclick={() => theme.cycle()}><Icon name={theme.icon} /></button>
+    <button class="icon theme" title={theme.label} onclick={() => theme.cycle()}>{theme.icon}</button>
     <div class="card">
       <div class="logo">E<span>χ</span></div>
       <h1>Editex</h1>
@@ -328,100 +323,65 @@
     </div>
   </div>
 {:else}
-  <!-- Tres columnas: lateral (archivos/esquema/búsqueda) · edición (editor + problemas) · derecha (PDF, IA). -->
   <div class="app">
-    <header class="bar topbar">
-      <div class="group">
-        <button class="icon" class:on={ui.sidebar} title="Panel lateral" aria-label="Panel lateral" onclick={() => (ui.sidebar = !ui.sidebar)}>
-          <Icon name="sidebar" />
-        </button>
-        <span class="brand">Editex</span>
-        <span class="sep" aria-hidden="true">/</span>
-        <span class="project" title={app.root}>{projectName}</span>
-        <nav class="menu">
-          <button class:on={fileMenu} aria-haspopup="menu" aria-expanded={fileMenu} onclick={(e) => { e.stopPropagation(); fileMenu = !fileMenu; }}>Archivo ▾</button>
-          {#if fileMenu}
-            <div class="dropdown" role="menu">
-              <button role="menuitem" onclick={openFolder}>Abrir carpeta…<kbd>{kbd("Ctrl+O")}</kbd></button>
-              {#each app.recents.filter((r) => r !== app.root).slice(0, 5) as r (r)}
-                <button role="menuitem" class="recent" title={r} onclick={() => app.openProject(r)}>{basename(r)}</button>
-              {/each}
-              <hr />
-              <button role="menuitem" onclick={() => app.saveActive()}>Guardar<kbd>{kbd("Ctrl+S")}</kbd></button>
-              <button role="menuitem" onclick={() => app.saveAll()}>Guardar todo</button>
-              <button role="menuitem" disabled={!app.pdfPath} onclick={savePdf}>Guardar PDF como…</button>
-              <hr />
-              <button role="menuitem" onclick={importZip}>Importar ZIP de Overleaf…</button>
-              <button role="menuitem" onclick={exportZip}>Exportar proyecto como ZIP…</button>
-            </div>
-          {/if}
-        </nav>
-      </div>
-
-      <div class="group center-group">
-        <div class="compile">
-          <button class="primary run" disabled={!app.settings.main} title="Compilar ({kbd('Ctrl+Enter')})" onclick={() => app.compile()}>
-            {#if app.compiling}<span class="spin"></span>{:else}<Icon name="play" size={12} />{/if}
-            Compilar
-          </button>
-          <button
-            class="primary full"
-            title="Compilación completa ({kbd('Ctrl+Shift+Enter')})"
-            aria-label="Compilación completa"
-            onclick={() => app.compile(true)}
-          >
-            <Icon name="rebuild" size={13} />
-          </button>
-        </div>
-        {#if app.compiling}
-          <button class="ghost" onclick={() => api.cancelCompile()}>Detener</button>
+    <header>
+      <button class="icon" title="Panel lateral" onclick={() => (ui.sidebar = !ui.sidebar)}>☰</button>
+      <span class="brand">Editex</span>
+      <span class="project" title={app.root}>{projectName}</span>
+      <div class="menu">
+        <button class:on={fileMenu} onclick={(e) => { e.stopPropagation(); fileMenu = !fileMenu; }}>Archivo ▾</button>
+        {#if fileMenu}
+          <div class="dropdown" role="menu">
+            <button onclick={openFolder}>Abrir carpeta…<kbd>{kbd("Ctrl+O")}</kbd></button>
+            {#each app.recents.filter((r) => r !== app.root).slice(0, 5) as r}
+              <button class="recent" title={r} onclick={() => app.openProject(r)}>{basename(r)}</button>
+            {/each}
+            <hr />
+            <button onclick={() => app.saveActive()}>Guardar<kbd>{kbd("Ctrl+S")}</kbd></button>
+            <button onclick={() => app.saveAll()}>Guardar todo</button>
+            <button disabled={!app.pdfPath} onclick={savePdf}>Guardar PDF como…</button>
+            <hr />
+            <button onclick={importZip}>Importar ZIP de Overleaf…</button>
+            <button onclick={exportZip}>Exportar proyecto como ZIP…</button>
+          </div>
         {/if}
       </div>
-
-      <div class="group end-group">
-        <button class="icon" class:on={ui.problems} title="Problemas y salida" aria-label="Problemas y salida" onclick={() => (ui.problems = !ui.problems)}>
-          <Icon name="alert" />
-          {#if errors}<span class="count">{errors}</span>{/if}
+      <div class="spacer"></div>
+      <div class="compile">
+        <button class="primary run" disabled={!app.settings.main} title="Compilar ({kbd('Ctrl+Enter')})" onclick={() => app.compile()}>
+          {#if app.compiling}<span class="spin"></span>{:else}▶{/if}
+          Compilar
         </button>
-        <button class="icon" class:on={ui.pdf} title="Vista previa PDF" aria-label="Vista previa PDF" onclick={() => (ui.pdf = !ui.pdf)}>
-          <Icon name="pdf" />
-        </button>
-        <button class="ai-btn" class:on={ui.ai} title="Asistente de IA: Claude Code, Codex… ({kbd('Ctrl+Shift+A')})" onclick={() => (ui.ai = !ui.ai)}>
-          <Icon name="sparkle" size={14} /> IA
-        </button>
-        <span class="divider" aria-hidden="true"></span>
-        <button class="icon" title={theme.label} aria-label={theme.label} onclick={() => theme.cycle()}><Icon name={theme.icon} /></button>
-        <button class="icon" class:on={ui.settings} title="Ajustes" aria-label="Ajustes" onclick={() => (ui.settings = !ui.settings)}>
-          <Icon name="sliders" />
-        </button>
+        <button class="primary full" title="Compilación completa ({kbd('Ctrl+Shift+Enter')})" onclick={() => app.compile(true)}>⟳</button>
       </div>
+      {#if app.compiling}
+        <button class="ghost" onclick={() => api.cancelCompile()}>Detener</button>
+      {/if}
+      <div class="spacer"></div>
+      <button class="icon" class:on={ui.problems} title="Problemas y salida" onclick={() => (ui.problems = !ui.problems)}>
+        ⚠{#if errors}<span class="count">{errors}</span>{/if}
+      </button>
+      <button class="icon" class:on={ui.pdf} title="Vista previa PDF" onclick={() => (ui.pdf = !ui.pdf)}>▤</button>
+      <button class="ai-btn" class:on={ui.ai} title="Asistente de IA: Claude Code, Codex… ({kbd('Ctrl+Shift+A')})" onclick={() => (ui.ai = !ui.ai)}>✦ IA</button>
+      <button class="icon" title={theme.label} onclick={() => theme.cycle()}>{theme.icon}</button>
+      <button class="icon" class:on={ui.settings} title="Ajustes" onclick={() => (ui.settings = !ui.settings)}>⚙</button>
     </header>
 
     {#if ui.settings}<Settings onclose={() => (ui.settings = false)} />{/if}
     {#if texInfo}<TexNotice info={texInfo} />{/if}
 
-    <!-- Los anchos arrastrables van como variables CSS: el resto del estilo vive en <style>. -->
-    <div class="workspace" bind:this={main} style:--sidebar-w="{sidebarWidth}px" style:--pdf-w="{pdfWidth}%" style:--ai-w="{aiWidth}px">
+    <div class="main" bind:this={main}>
       {#if ui.sidebar}
-        <aside class="sidebar">
-          <div class="tabs" role="tablist">
-            <button role="tab" aria-selected={ui.sideTab === "files"} class:sel={ui.sideTab === "files"} onclick={() => (ui.sideTab = "files")}>Archivos</button>
-            <button role="tab" aria-selected={ui.sideTab === "outline"} class:sel={ui.sideTab === "outline"} onclick={() => (ui.sideTab = "outline")}>Esquema</button>
+        <aside style="width:{sidebarWidth}px">
+          <div class="seg">
+            <button class:sel={ui.sideTab === "files"} onclick={() => (ui.sideTab = "files")}>Archivos</button>
+            <button class:sel={ui.sideTab === "outline"} onclick={() => (ui.sideTab = "outline")}>Esquema</button>
+            <button class:sel={ui.sideTab === "search"} title={kbd("Ctrl+Shift+F")} onclick={() => (ui.sideTab = "search")}>Buscar</button>
           </div>
-          <div class="pane">
-            {#if ui.sideTab === "files"}<FileTree />{:else}<Outline />{/if}
-          </div>
-          <section class="search-section" class:open={ui.search}>
-            <button class="section-head" aria-expanded={ui.search} onclick={() => (ui.search = !ui.search)}>
-              <span class="chev"><Icon name="chevron" size={12} /></span>
-              Buscar
-              <kbd>{kbd("Ctrl+Shift+F")}</kbd>
-            </button>
-            {#if ui.search}<SearchPanel />{/if}
-          </section>
+          {#if ui.sideTab === "files"}<FileTree />{:else if ui.sideTab === "outline"}<Outline />{:else}<SearchPanel />{/if}
         </aside>
         <!-- svelte-ignore a11y_no_static_element_interactions -->
-        <div class="splitter" onpointerdown={drag("sidebar")}></div>
+        <div class="split" onpointerdown={drag("sidebar")}></div>
       {/if}
       <section class="center">
         <div class="editor"><Editor /></div>
@@ -431,35 +391,29 @@
       </section>
       {#if ui.pdf}
         <!-- svelte-ignore a11y_no_static_element_interactions -->
-        <div class="splitter" onpointerdown={drag("pdf")}></div>
-        <section class="pdf"><PdfViewer /></section>
+        <div class="split" onpointerdown={drag("pdf")}></div>
+        <section class="pdf" style="width:{pdfWidth}%"><PdfViewer /></section>
       {/if}
       {#if ui.ai}
         <!-- svelte-ignore a11y_no_static_element_interactions -->
-        <div class="splitter" onpointerdown={drag("ai")}></div>
-        <section class="aipanel"><AiPanel onclose={() => (ui.ai = false)} /></section>
+        <div class="split" onpointerdown={drag("ai")}></div>
+        <section class="aipanel" style="width:{aiWidth}px"><AiPanel onclose={() => (ui.ai = false)} /></section>
       {/if}
     </div>
 
-    <footer class="bar statusbar">
-      <span class="item lsp {app.lspStatus}" title="Autocompletado (texlab)">
-        <span class="dot"></span>
-        {app.lspStatus === "ready" ? "texlab" : app.lspStatus === "starting" ? "iniciando texlab…" : app.lspStatus === "error" ? "texlab no disponible" : ""}
+    <footer>
+      <span class="lsp {app.lspStatus}" title="Autocompletado (texlab)">
+        ● {app.lspStatus === "ready" ? "texlab" : app.lspStatus === "starting" ? "iniciando texlab…" : app.lspStatus === "error" ? "texlab no disponible" : ""}
       </span>
-      <span class="item">{app.settings.engine}</span>
+      <span>{app.settings.engine}</span>
       {#if app.lastResult}
-        <button class="item link" onclick={() => (ui.problems = true)}>
-          <span class:bad={errors > 0}>{errors} errores</span><span class="muted">·</span>{warnings} advertencias
+        <button class="link" onclick={() => (ui.problems = true)}>
+          <span class:bad={errors > 0}>{errors} errores</span> · {warnings} advertencias
         </button>
-        <span class="item">{app.lastResult.mode} · {(app.lastResult.durationMs / 1000).toFixed(2)} s</span>
+        <span>{app.lastResult.mode} · {(app.lastResult.durationMs / 1000).toFixed(2)} s</span>
       {/if}
       <div class="spacer"></div>
-      <span class="item hints">
-        <kbd>{kbd("Ctrl+Shift+P")}</kbd> comandos
-        <kbd>{kbd("Ctrl+P")}</kbd> archivos
-        <kbd>{kbd("Ctrl+Clic")}</kbd> PDF → código
-        <kbd>{kbd("Ctrl+J")}</kbd> → PDF
-      </span>
+      <span>{kbd("Ctrl+Shift+P")} comandos · {kbd("Ctrl+P")} archivos · {kbd("Ctrl+Clic")} en PDF → código · {kbd("Ctrl+J")} → PDF</span>
     </footer>
   </div>
 {/if}
@@ -479,68 +433,61 @@
 {/if}
 
 <style>
-  /* ── Bienvenida ─────────────────────────────────────────────── */
-
   .welcome {
-    width: 100vw;
     height: 100vh;
-    overflow: hidden;
     display: grid;
     place-items: center;
-    background: var(--bg-base);
+    background: radial-gradient(circle at 30% 20%, var(--accent-soft), transparent 60%), var(--bg);
   }
   .theme {
     position: fixed;
-    top: var(--space-2);
-    right: var(--space-2);
+    top: 12px;
+    right: 12px;
   }
   .card {
-    width: min(440px, 90vw);
-    padding: var(--space-5);
-    border-radius: var(--radius-lg);
-    background: var(--bg-surface);
-    border: 1px solid var(--border-subtle);
+    width: min(460px, 90vw);
+    padding: 36px;
+    border-radius: 16px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
   }
   .logo {
-    width: 40px;
-    height: 40px;
-    border-radius: var(--radius-lg);
+    width: 56px;
+    height: 56px;
+    border-radius: 14px;
     display: flex;
     align-items: center;
     justify-content: center;
     background: var(--accent);
     color: var(--accent-text);
-    font: var(--fw-semibold) 18px var(--font-serif);
+    font: 700 24px var(--font-serif);
     white-space: nowrap;
   }
   .logo span {
     font-style: italic;
   }
   h1 {
-    margin: var(--space-4) 0 var(--space-1);
-    font-size: var(--fs-display);
-    font-weight: var(--fw-semibold);
-    color: var(--text-strong);
+    margin: 16px 0 4px;
+    font-size: 26px;
   }
   .sub {
-    margin: 0 0 var(--space-5);
-    color: var(--text-secondary);
-    line-height: var(--lh-base);
+    margin: 0 0 22px;
+    color: var(--text-muted);
   }
   .welcome-notice {
-    margin: calc(-1 * var(--space-2)) 0 var(--space-4);
-    border-radius: var(--radius);
+    margin: -8px 0 18px;
+    border-radius: 8px;
     overflow: hidden;
   }
   .actions {
     display: flex;
-    gap: var(--space-2);
+    gap: 8px;
     flex-wrap: wrap;
   }
   h2 {
-    margin: var(--space-5) 0 var(--space-2);
-    font-size: var(--fs-xs);
-    font-weight: var(--fw-semibold);
+    margin: 26px 0 8px;
+    font-size: 11px;
     text-transform: uppercase;
     letter-spacing: 0.06em;
     color: var(--text-muted);
@@ -554,175 +501,122 @@
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 2px;
     width: 100%;
-    padding: var(--space-1) var(--space-2);
-    border-radius: var(--radius);
+    padding: 6px 8px;
+    border-radius: 6px;
   }
   li .link:hover {
     background: var(--bg-hover);
   }
   li small {
-    color: var(--text-muted);
-    font-size: var(--fs-xs);
+    color: var(--text-faint);
+    font-size: 11.5px;
   }
-
-  /* ── Marco: ocupa justo la ventana, sin scroll exterior ─────── */
 
   .app {
-    width: 100vw;
     height: 100vh;
-    overflow: hidden;
     display: flex;
     flex-direction: column;
-    background: var(--bg-base);
   }
-
-  /* Barras superior e inferior: misma altura y tipografía. */
-  .bar {
+  header {
+    height: 46px;
     flex: none;
-    height: var(--h-header);
     display: flex;
     align-items: center;
-    padding: 0 var(--space-2);
-    font-size: var(--fs-sm);
-    line-height: 1;
-    color: var(--text-secondary);
-    background: var(--bg-surface);
-    white-space: nowrap;
-    overflow: hidden;
-  }
-  .bar button {
-    font-size: var(--fs-sm);
-  }
-  .bar button.icon {
-    width: 26px;
-    height: 26px;
-  }
-
-  /* Barra superior: tres grupos; el de compilar queda centrado de verdad. */
-  .topbar {
-    display: grid;
-    grid-template-columns: 1fr auto 1fr;
-    gap: var(--space-2);
-    border-bottom: 1px solid var(--border-subtle);
-  }
-  .group {
-    display: flex;
-    align-items: center;
-    gap: var(--space-1);
-    min-width: 0;
-  }
-  .end-group {
-    justify-content: flex-end;
+    gap: 8px;
+    padding: 0 10px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-panel);
   }
   .brand {
-    margin-left: var(--space-1);
-    font: var(--fw-semibold) var(--fs-md) var(--font-serif);
-    color: var(--text-strong);
-  }
-  .sep {
-    color: var(--text-muted);
+    font: 700 15px var(--font-serif);
+    color: var(--accent);
   }
   .project {
-    font-weight: var(--fw-medium);
-    color: var(--text-primary);
-    min-width: 0;
+    font-weight: 600;
+    color: var(--text-strong);
     max-width: 220px;
     overflow: hidden;
     text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .menu {
     display: flex;
     gap: 2px;
-    margin-left: var(--space-2);
+    margin-left: 8px;
     position: relative;
   }
   .menu button.on {
     background: var(--bg-hover);
-    color: var(--text-primary);
+    color: var(--text);
   }
   .dropdown {
     position: absolute;
-    top: calc(100% + var(--space-1));
+    top: calc(100% + 4px);
     left: 0;
     z-index: 50;
     min-width: 240px;
     display: flex;
     flex-direction: column;
-    padding: var(--space-1);
-    background: var(--bg-elevated);
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-popover);
+    padding: 4px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
   }
-  .menu .dropdown button {
+  .dropdown button {
     display: flex;
     justify-content: space-between;
-    align-items: center;
-    gap: var(--space-4);
+    gap: 16px;
     text-align: left;
-    padding: var(--space-1) var(--space-2);
-    border-radius: var(--radius);
-    color: var(--text-primary);
+    padding: 6px 10px;
+    color: var(--text);
   }
-  .menu .dropdown button:disabled {
+  .dropdown button:disabled {
     color: var(--text-muted);
-    background: none;
+    opacity: 0.6;
   }
-  .menu .dropdown .recent {
-    padding-left: var(--space-5);
-    color: var(--text-secondary);
+  .dropdown .recent {
+    padding-left: 22px;
+    color: var(--text-muted);
   }
   .dropdown kbd {
     color: var(--text-muted);
     font-family: inherit;
-    font-size: var(--fs-xs);
+    font-size: 11px;
   }
   .dropdown hr {
     border: none;
-    border-top: 1px solid var(--border-subtle);
-    margin: var(--space-1) 0;
+    border-top: 1px solid var(--border);
+    margin: 4px 0;
   }
   .menu button {
     border: none;
     background: none;
-    min-height: 24px;
-    padding: 0 var(--space-2);
-    color: var(--text-secondary);
+    color: var(--text-muted);
+    font-size: 13px;
   }
   .menu button:hover {
     background: var(--bg-hover);
-    color: var(--text-primary);
-  }
-  .divider {
-    width: 1px;
-    height: 16px;
-    margin: 0 var(--space-1);
-    background: var(--border-subtle);
+    color: var(--text);
   }
   .spacer {
     flex: 1;
   }
-
   .compile {
     display: flex;
   }
-  .compile button {
-    min-height: 24px;
-    display: inline-flex;
+  .compile .run {
+    border-radius: 8px 0 0 8px;
+    min-width: 116px;
+    display: flex;
     align-items: center;
     justify-content: center;
-  }
-  .compile .run {
-    border-radius: var(--radius) 0 0 var(--radius);
-    min-width: 104px;
-    gap: var(--space-2);
+    gap: 8px;
   }
   .compile .full {
-    border-radius: 0 var(--radius) var(--radius) 0;
-    padding: 0 var(--space-2);
-    border-left-color: color-mix(in srgb, var(--accent-text) 25%, transparent);
+    border-radius: 0 8px 8px 0;
+    border-left: 1px solid color-mix(in srgb, var(--accent-text) 25%, transparent);
   }
   .spin {
     width: 12px;
@@ -737,54 +631,58 @@
       transform: rotate(360deg);
     }
   }
-
-  button.icon:has(.count) {
-    width: auto;
-    padding: 0 var(--space-1);
-    gap: 2px;
-  }
   .count {
-    font-size: var(--fs-xs);
-    font-weight: var(--fw-semibold);
-    font-variant-numeric: tabular-nums;
+    font-size: 10px;
+    margin-left: 2px;
     color: var(--danger);
-  }
-  .ai-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-1);
-    min-height: 24px;
-    padding: 0 var(--space-2);
-    border-color: var(--border-strong);
-    background: none;
-    color: var(--text-secondary);
-    font-weight: var(--fw-medium);
-  }
-  .ai-btn:hover {
-    color: var(--text-primary);
-  }
-  .ai-btn.on {
-    border-color: var(--accent);
-    background: var(--accent-soft);
-    color: var(--accent);
+    font-weight: 700;
   }
 
-  /* ── Columnas ───────────────────────────────────────────────── */
-
-  .workspace {
+  .main {
     flex: 1;
     display: flex;
     min-height: 0;
     overflow: hidden;
   }
-  .sidebar {
+  aside {
     /* En ventanas estrechas los paneles laterales ceden espacio antes que el editor. */
     flex: 0 1 auto;
-    width: var(--sidebar-w);
     min-width: 140px;
     display: flex;
     flex-direction: column;
-    background: var(--bg-surface);
+    background: var(--bg-sidebar);
+  }
+  .seg {
+    display: flex;
+    margin: 8px;
+    padding: 2px;
+    border-radius: 8px;
+    background: var(--bg-hover);
+  }
+  .seg button {
+    flex: 1;
+    border: none;
+    background: none;
+    padding: 4px;
+    font-size: 12px;
+    color: var(--text-muted);
+    border-radius: 6px;
+  }
+  .seg button.sel {
+    background: var(--bg-panel);
+    color: var(--text-strong);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.1);
+  }
+  .split {
+    width: 5px;
+    margin: 0 -2px;
+    z-index: 5;
+    flex: none;
+    cursor: col-resize;
+    background: linear-gradient(var(--border), var(--border)) center / 1px 100% no-repeat;
+  }
+  .split:hover {
+    background: linear-gradient(var(--accent), var(--accent)) center / 2px 100% no-repeat;
   }
   .center {
     flex: 1 0 0;
@@ -792,18 +690,37 @@
     min-width: min(420px, 36vw);
     display: flex;
     flex-direction: column;
-    background: var(--bg-surface);
   }
   .editor {
     flex: 1;
     min-height: 0;
     display: flex;
     flex-direction: column;
+    background: var(--bg-editor);
   }
   .problems {
     height: 32%;
     min-height: 120px;
-    border-top: 1px solid var(--border-subtle);
+    border-top: 1px solid var(--border);
+  }
+  .aipanel {
+    flex: 0 1 auto;
+    min-width: 260px;
+  }
+  .ai-btn {
+    border: 1px solid var(--accent);
+    background: none;
+    color: var(--accent);
+    font-weight: 600;
+    font-size: 12.5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    margin: 0 4px;
+  }
+  .ai-btn:hover,
+  .ai-btn.on {
+    background: var(--accent);
+    color: var(--accent-text);
   }
   .problems.closed {
     display: none;
@@ -811,154 +728,24 @@
   .pdf {
     /* Encoge más deprisa que el resto (flex-shrink alto). */
     flex: 0 4 auto;
-    width: var(--pdf-w);
     min-width: 160px;
-    background: var(--bg-pdf);
-  }
-  .aipanel {
-    flex: 0 1 auto;
-    width: var(--ai-w);
-    min-width: 260px;
-    background: var(--bg-surface);
   }
 
-  .pane {
-    flex: 1;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-  }
-
-  /* Búsqueda al pie del lateral: una cabecera plegable; abierta, ocupa la mitad inferior. */
-  .search-section {
-    flex: none;
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-    border-top: 1px solid var(--border-subtle);
-  }
-  .search-section.open {
-    flex: 0 0 50%;
-  }
-  .section-head {
+  footer {
+    height: 24px;
     flex: none;
     display: flex;
     align-items: center;
-    gap: var(--space-1);
-    height: var(--h-control);
-    min-height: 0;
-    padding: 0 var(--space-2);
-    border: none;
-    border-radius: 0;
-    background: none;
-    font-size: var(--fs-xs);
-    font-weight: var(--fw-semibold);
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    gap: 14px;
+    padding: 0 12px;
+    font-size: 11.5px;
     color: var(--text-muted);
+    background: var(--bg-panel);
+    border-top: 1px solid var(--border);
   }
-  .section-head:hover {
-    color: var(--text-primary);
-  }
-  .section-head .chev {
-    display: flex;
-    transition: transform var(--duration-fast) var(--ease);
-  }
-  .search-section.open .chev {
-    transform: rotate(90deg);
-  }
-  .section-head kbd {
-    margin-left: auto;
-    border: none;
-    padding: 0;
-    font-family: var(--font-mono);
-    letter-spacing: 0;
-    text-transform: none;
-    color: var(--text-muted);
-  }
-
-  /* Pestañas del lateral: cabecera de panel de 32px, el activo subrayado con el acento. */
-  /* Las pestañas se reparten el ancho a partes iguales, con el texto centrado. */
-  .tabs {
-    flex: none;
-    height: var(--h-header);
-    display: flex;
-    border-bottom: 1px solid var(--border-subtle);
-  }
-  .tabs button {
-    flex: 1 1 0;
-    min-width: 0;
-    min-height: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border: none;
-    border-radius: 0;
-    background: none;
-    padding: 0 var(--space-2);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: var(--fs-sm);
-    color: var(--text-muted);
-    box-shadow: inset 0 -1px 0 transparent;
-  }
-  .tabs button:hover {
-    color: var(--text-primary);
-  }
-  .tabs button.sel {
-    color: var(--text-primary);
-    box-shadow: inset 0 -1px 0 var(--accent);
-  }
-
-  /* Divisor: línea de 1px; la zona de agarre (5px) es invisible y se solapa con los paneles. */
-  .splitter {
-    position: relative;
-    z-index: 5;
-    flex: none;
-    width: 1px;
-    cursor: col-resize;
-    background: var(--border-subtle);
-    transition: background-color var(--duration) var(--ease);
-  }
-  .splitter::before {
-    content: "";
-    position: absolute;
-    inset: 0 -2px;
-  }
-  .splitter:hover,
-  .splitter:active {
-    background: var(--accent);
-  }
-
-  /* ── Barra de estado ────────────────────────────────────────── */
-
-  .statusbar {
-    gap: var(--space-3);
-    border-top: 1px solid var(--border-subtle);
-  }
-  .item {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-1);
-    height: 100%;
-  }
-  .statusbar .link {
-    min-height: 0;
+  footer .link {
     font-size: inherit;
     color: inherit;
-  }
-  .statusbar .link:hover {
-    color: var(--text-primary);
-  }
-  .muted {
-    color: var(--text-muted);
-  }
-  .dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: currentColor;
   }
   .lsp.ready {
     color: var(--ok);
@@ -968,35 +755,19 @@
   }
   .bad {
     color: var(--danger);
-    font-weight: var(--fw-semibold);
+    font-weight: 600;
   }
-  .hints {
-    color: var(--text-muted);
-    gap: var(--space-1);
-    overflow: hidden;
-  }
-  .hints kbd:not(:first-child) {
-    margin-left: var(--space-2);
-  }
-  /* Mejor ocultar las pistas que cortarlas a mitad. */
-  @media (max-width: 1180px) {
-    .hints {
-      display: none;
-    }
-  }
-
   .toast {
     position: fixed;
-    bottom: calc(var(--h-header) + var(--space-2));
+    bottom: 40px;
     left: 50%;
     transform: translateX(-50%);
-    padding: var(--space-2) var(--space-3);
-    border-radius: var(--radius-lg);
-    background: var(--bg-elevated);
-    border: 1px solid var(--border-strong);
-    color: var(--text-primary);
-    font-size: var(--fs-base);
-    box-shadow: var(--shadow-popover);
+    padding: 10px 16px;
+    border-radius: 10px;
+    background: var(--text-strong);
+    color: var(--bg);
+    font-size: 13px;
+    box-shadow: var(--shadow);
     z-index: 100;
     max-width: 70vw;
   }

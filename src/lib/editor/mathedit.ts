@@ -103,6 +103,6 @@ export const mathEditor: Extension = [
   EditorView.baseTheme({
     ".cm-math-editor": { padding: "8px", minWidth: "320px", maxWidth: "640px" },
     ".cm-math-editor math-field": { display: "block", width: "100%", fontSize: "1.25em" },
-    ".cm-math-editor-hint": { marginTop: "6px", fontSize: "var(--fs-xs)", color: "var(--text-muted)" },
+    ".cm-math-editor-hint": { marginTop: "6px", fontSize: "11px", color: "var(--text-muted)" },
   }),
 ];

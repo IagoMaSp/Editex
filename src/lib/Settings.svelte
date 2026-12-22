@@ -82,14 +82,14 @@
 <style>
   .pop {
     position: absolute;
-    top: calc(var(--h-header) + var(--space-1));
-    right: var(--space-2);
+    top: 46px;
+    right: 10px;
     z-index: 40;
     width: 340px;
     padding: 14px 16px;
     background: var(--bg-panel);
     border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
+    border-radius: 12px;
     box-shadow: var(--shadow);
     display: flex;
     flex-direction: column;
@@ -104,14 +104,14 @@
     font-size: 11px;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    color: var(--text-secondary);
+    color: var(--text-muted);
   }
   label {
     display: flex;
     flex-direction: column;
     gap: 4px;
     font-size: 12px;
-    color: var(--text-secondary);
+    color: var(--text-muted);
   }
   label.check {
     flex-direction: row;
@@ -125,7 +125,7 @@
   }
   small {
     display: block;
-    color: var(--text-muted);
+    color: var(--text-faint);
     font-size: 11.5px;
     margin-top: 1px;
   }
