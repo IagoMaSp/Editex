@@ -223,6 +223,9 @@ importers:
       marked:
         specifier: 18.1.1
         version: 18.1.1
+      mathlive:
+        specifier: 0.111.4
+        version: 0.111.4
       pdfjs-dist:
         specifier: ^6.4.299
         version: 6.4.299
@@ -778,6 +781,9 @@ packages:
     engines: {node: '>= 20'}
     hasBin: true
 
+  mathlive@0.111.4:
+    resolution: {integrity: sha512-1E5EOQnUHWn+KfEXaDTmuyxRWZrZw4WlQFyZLzJmjKEPdaX4WAnFqVfZb36mhulykcIl7/W7gKkTmutP2/9wjQ==}
+
   mri@1.2.0:
     resolution: {integrity: sha512-tzzskb3bG8LvYGFF/mDTpq3jpI6Q9wc3LEmBaghu+DdCssd1FakN7Bc0hVNmEyGq1bq3RgfkCb3cmQLpNPOroA==}
     engines: {node: '>=4'}
@@ -1304,6 +1310,8 @@ snapshots:
   marked@15.0.12: {}
 
   marked@18.1.1: {}
+
+  mathlive@0.111.4: {}
 
   mri@1.2.0: {}
 

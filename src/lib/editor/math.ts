@@ -1,5 +1,6 @@
 // Vista previa de fórmulas con KaTeX: al poner el cursor (o el ratón) sobre matemáticas.
 import katex from "katex";
+import { editMath } from "./mathedit";
 import "katex/dist/katex.min.css";
 import { RangeSetBuilder, StateField, type EditorState, type Extension } from "@codemirror/state";
 import { Decoration, EditorView, WidgetType, hoverTooltip, showTooltip, type DecorationSet, type Tooltip } from "@codemirror/view";
@@ -9,6 +10,8 @@ export interface MathRange {
   to: number;
   tex: string;
   display: boolean;
+  /** Contenido sin delimitadores; solo en $, \[, \( (los entornos se traducen para KaTeX y no se pueden reescribir). */
+  inner?: [number, number];
 }
 
 /** Entornos matemáticos y cómo traducirlos a algo que KaTeX entienda. */
@@ -32,6 +35,10 @@ let macros: Record<string, string> = {};
 /** Macros del documento (\newcommand, \DeclareMathOperator...) para que KaTeX las conozca. */
 export function setMathMacros(m: Record<string, string>) {
   macros = m;
+}
+
+export function getMathMacros(): Record<string, string> {
+  return macros;
 }
 
 /** Contenido de un grupo `{...}` balanceado que empieza en `start` (posición de `{`). */
@@ -138,7 +145,7 @@ function* delimited(doc: string, offset: number): Generator<MathRange> {
       continue;
     }
     const stop = end + close.length;
-    yield { from: offset + i, to: offset + stop, tex: doc.slice(i + open.length, end), display: open === "$$" || open === "\\[" };
+    yield { from: offset + i, to: offset + stop, tex: doc.slice(i + open.length, end), display: open === "$$" || open === "\\[", inner: [offset + i + open.length, offset + end] };
     i = stop;
   }
 }
@@ -212,8 +219,16 @@ class MathWidget extends WidgetType {
   eq(other: MathWidget) {
     return other.range.tex === this.range.tex && other.range.display === this.range.display;
   }
-  toDOM() {
-    return render(this.range, "span", this.range.display ? "cm-math-inline cm-math-block" : "cm-math-inline");
+  toDOM(view: EditorView) {
+    const dom = render(this.range, "span", this.range.display ? "cm-math-inline cm-math-block" : "cm-math-inline");
+    dom.addEventListener("mousedown", (e) => {
+      // El widget puede reutilizarse tras otras ediciones: buscar la fórmula en su posición actual.
+      const range = findMath(view.state, view.posAtDOM(dom));
+      if (e.button !== 0 || e.altKey || !range?.inner) return; // Alt+clic (o entornos): ver el código
+      e.preventDefault();
+      view.dispatch({ effects: editMath.of(range) });
+    });
+    return dom;
   }
   ignoreEvent() {
     return false; // el clic llega al editor y coloca el cursor, que revela el código
