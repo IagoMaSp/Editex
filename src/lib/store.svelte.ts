@@ -84,7 +84,7 @@ class AppState {
     pdf: true,
     problems: false,
     settings: false,
-    palette: null as null | "commands" | "files" | "snippets",
+    palette: null as null | "commands" | "files" | "snippets" | "symbols",
     bottomTab: "problems" as "problems" | "log" | "terminal",
     /** La terminal se crea la primera vez que se abre y luego se mantiene viva. */
     terminalStarted: false,

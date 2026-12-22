@@ -33,6 +33,12 @@ export const BUILTIN_SNIPPETS: SnippetDef[] = [
   { prefix: "ej", description: "Ejemplo", body: "\\begin{ejemplo}\n\t${1}\n\\end{ejemplo}${0}" },
   { prefix: "obs", description: "Observación", body: "\\begin{observacion}\n\t${1}\n\\end{observacion}${0}" },
   { prefix: "dem", description: "Demostración", body: "\\begin{proof}\n\t${1}\n\\end{proof}${0}" },
+  // Fuera de \[…\] a propósito: KaTeX no dibuja tikzcd y el modo apuntes lo mostraría como error.
+  {
+    prefix: "cd",
+    description: "Diagrama conmutativo (tikz-cd)",
+    body: "\\begin{center}\n\\begin{tikzcd}\n\t${1:A} \\arrow[r, \"${2:f}\"] \\arrow[d, \"${3:g}\"'] & ${4:B} \\arrow[d, \"${5:h}\"] \\\\\n\t${6:C} \\arrow[r, \"${7:k}\"'] & ${8:D}\n\\end{tikzcd}\n\\end{center}${0}",
+  },
   { prefix: "cap", description: "Capítulo", body: "\\chapter{${1}}\n\\label{cap:${2}}\n${0}" },
   { prefix: "sec", description: "Sección", body: "\\section{${1}}\n\\label{sec:${2}}\n${0}" },
   { prefix: "ssec", description: "Subsección", body: "\\subsection{${1}}\n\\label{sec:${2}}\n${0}" },

@@ -1,0 +1,165 @@
+// Símbolos matemáticos para buscar por nombre (paleta Ctrl+Shift+M), en español y en inglés.
+import type { EditorView } from "@codemirror/view";
+import { findMath } from "./math";
+
+/** [LaTeX, glifo Unicode, nombres para buscar] */
+type Sym = [string, string, string];
+
+export const SYMBOLS: Sym[] = [
+  // Griegas
+  ["\\alpha", "α", "alfa alpha"],
+  ["\\beta", "β", "beta"],
+  ["\\gamma", "γ", "gamma"],
+  ["\\Gamma", "Γ", "Gamma mayúscula"],
+  ["\\delta", "δ", "delta"],
+  ["\\Delta", "Δ", "Delta mayúscula incremento"],
+  ["\\epsilon", "ϵ", "epsilon"],
+  ["\\varepsilon", "ε", "varepsilon epsilon"],
+  ["\\zeta", "ζ", "zeta dseta"],
+  ["\\eta", "η", "eta"],
+  ["\\theta", "θ", "theta zeta ángulo"],
+  ["\\vartheta", "ϑ", "vartheta"],
+  ["\\Theta", "Θ", "Theta mayúscula"],
+  ["\\iota", "ι", "iota"],
+  ["\\kappa", "κ", "kappa"],
+  ["\\lambda", "λ", "lambda autovalor"],
+  ["\\Lambda", "Λ", "Lambda mayúscula"],
+  ["\\mu", "μ", "mu mi"],
+  ["\\nu", "ν", "nu ni"],
+  ["\\xi", "ξ", "xi"],
+  ["\\Xi", "Ξ", "Xi mayúscula"],
+  ["\\pi", "π", "pi"],
+  ["\\Pi", "Π", "Pi mayúscula"],
+  ["\\rho", "ρ", "rho ro"],
+  ["\\varrho", "ϱ", "varrho"],
+  ["\\sigma", "σ", "sigma"],
+  ["\\Sigma", "Σ", "Sigma mayúscula"],
+  ["\\tau", "τ", "tau"],
+  ["\\upsilon", "υ", "upsilon ípsilon"],
+  ["\\phi", "ϕ", "phi fi"],
+  ["\\varphi", "φ", "varphi fi"],
+  ["\\Phi", "Φ", "Phi mayúscula"],
+  ["\\chi", "χ", "chi ji"],
+  ["\\psi", "ψ", "psi"],
+  ["\\Psi", "Ψ", "Psi mayúscula"],
+  ["\\omega", "ω", "omega"],
+  ["\\Omega", "Ω", "Omega mayúscula"],
+  // Conjuntos y lógica
+  ["\\in", "∈", "pertenece in elemento"],
+  ["\\notin", "∉", "no pertenece notin"],
+  ["\\ni", "∋", "contiene como elemento ni"],
+  ["\\subset", "⊂", "subconjunto incluido subset"],
+  ["\\subseteq", "⊆", "subconjunto o igual incluido subseteq"],
+  ["\\supset", "⊃", "superconjunto contiene supset"],
+  ["\\supseteq", "⊇", "superconjunto o igual supseteq"],
+  ["\\cup", "∪", "unión union cup"],
+  ["\\cap", "∩", "intersección intersection cap"],
+  ["\\bigcup", "⋃", "unión grande bigcup"],
+  ["\\bigcap", "⋂", "intersección grande bigcap"],
+  ["\\setminus", "∖", "diferencia de conjuntos menos setminus"],
+  ["\\emptyset", "∅", "vacío conjunto vacío emptyset"],
+  ["\\varnothing", "∅", "vacío varnothing"],
+  ["\\forall", "∀", "para todo forall cuantificador universal"],
+  ["\\exists", "∃", "existe exists cuantificador existencial"],
+  ["\\nexists", "∄", "no existe nexists"],
+  ["\\neg", "¬", "negación no neg"],
+  ["\\land", "∧", "y lógico and conjunción land"],
+  ["\\lor", "∨", "o lógico or disyunción lor"],
+  ["\\implies", "⟹", "implica implies entonces"],
+  ["\\impliedby", "⟸", "es implicado impliedby"],
+  ["\\iff", "⟺", "si y solo si iff equivalente"],
+  ["\\therefore", "∴", "por lo tanto therefore"],
+  ["\\because", "∵", "porque because"],
+  ["\\mathbb{N}", "ℕ", "naturales N"],
+  ["\\mathbb{Z}", "ℤ", "enteros Z"],
+  ["\\mathbb{Q}", "ℚ", "racionales Q"],
+  ["\\mathbb{R}", "ℝ", "reales R"],
+  ["\\mathbb{C}", "ℂ", "complejos C"],
+  // Relaciones
+  ["\\leq", "≤", "menor o igual leq"],
+  ["\\geq", "≥", "mayor o igual geq"],
+  ["\\neq", "≠", "distinto diferente neq"],
+  ["\\approx", "≈", "aproximadamente approx"],
+  ["\\equiv", "≡", "equivalente congruente equiv"],
+  ["\\sim", "∼", "similar equivalencia sim"],
+  ["\\simeq", "≃", "simeq aproximadamente igual"],
+  ["\\cong", "≅", "isomorfo congruente cong"],
+  ["\\propto", "∝", "proporcional propto"],
+  ["\\ll", "≪", "mucho menor ll"],
+  ["\\gg", "≫", "mucho mayor gg"],
+  ["\\perp", "⊥", "perpendicular perp ortogonal"],
+  ["\\parallel", "∥", "paralelo parallel"],
+  ["\\mid", "∣", "divide mid tal que"],
+  ["\\coloneqq", "≔", "se define como coloneqq igual por definición"],
+  // Operadores
+  ["\\pm", "±", "más menos pm"],
+  ["\\mp", "∓", "menos más mp"],
+  ["\\times", "×", "por producto cruz times"],
+  ["\\cdot", "⋅", "punto producto cdot"],
+  ["\\div", "÷", "división div"],
+  ["\\circ", "∘", "composición circ"],
+  ["\\otimes", "⊗", "producto tensorial otimes"],
+  ["\\oplus", "⊕", "suma directa oplus"],
+  ["\\sum", "∑", "sumatoria sum"],
+  ["\\prod", "∏", "productoria prod"],
+  ["\\int", "∫", "integral int"],
+  ["\\iint", "∬", "integral doble iint"],
+  ["\\iiint", "∭", "integral triple iiint"],
+  ["\\oint", "∮", "integral de línea cerrada oint"],
+  ["\\partial", "∂", "derivada parcial partial"],
+  ["\\nabla", "∇", "nabla gradiente"],
+  ["\\infty", "∞", "infinito infty"],
+  ["\\sqrt{}", "√", "raíz cuadrada sqrt"],
+  ["\\lim", "lim", "límite lim"],
+  ["\\sup", "sup", "supremo sup"],
+  ["\\inf", "inf", "ínfimo inf"],
+  ["\\max", "max", "máximo max"],
+  ["\\min", "min", "mínimo min"],
+  ["\\det", "det", "determinante det"],
+  ["\\log", "log", "logaritmo log"],
+  ["\\ln", "ln", "logaritmo natural ln"],
+  ["\\exp", "exp", "exponencial exp"],
+  // Flechas
+  ["\\to", "→", "flecha derecha tiende a to"],
+  ["\\gets", "←", "flecha izquierda gets"],
+  ["\\mapsto", "↦", "asigna mapsto"],
+  ["\\leftrightarrow", "↔", "flecha doble sentido leftrightarrow"],
+  ["\\Rightarrow", "⇒", "flecha doble derecha implica Rightarrow"],
+  ["\\Leftarrow", "⇐", "flecha doble izquierda Leftarrow"],
+  ["\\Leftrightarrow", "⇔", "flecha doble ambos equivalente Leftrightarrow"],
+  ["\\uparrow", "↑", "flecha arriba uparrow"],
+  ["\\downarrow", "↓", "flecha abajo downarrow"],
+  ["\\hookrightarrow", "↪", "inyección inclusión hookrightarrow"],
+  ["\\twoheadrightarrow", "↠", "sobreyección twoheadrightarrow"],
+  // Varios
+  ["\\angle", "∠", "ángulo angle"],
+  ["\\triangle", "△", "triángulo triangle"],
+  ["\\square", "□", "cuadrado square"],
+  ["\\ldots", "…", "puntos suspensivos ldots"],
+  ["\\cdots", "⋯", "puntos centrados cdots"],
+  ["\\vdots", "⋮", "puntos verticales vdots"],
+  ["\\ddots", "⋱", "puntos diagonales ddots"],
+  ["\\hbar", "ℏ", "h barra constante de Planck hbar"],
+  ["\\ell", "ℓ", "ele cursiva ell"],
+  ["\\Re", "ℜ", "parte real Re"],
+  ["\\Im", "ℑ", "parte imaginaria Im"],
+  ["\\aleph", "ℵ", "aleph cardinal"],
+  ["^{\\circ}", "°", "grado grados"],
+];
+
+/** Inserta el símbolo: tal cual dentro de una fórmula; fuera, envuelto en `$…$`. */
+export function insertSymbol(view: EditorView, latex: string) {
+  let { from, to } = view.state.selection.main;
+  const r = findMath(view.state, from);
+  // Justo después de una fórmula: seguir dentro de ella (si no, quedaría `$a$$b$`).
+  if (r?.inner && from === to && from === r.to) from = to = r.inner[1];
+  // Estrictamente dentro: justo antes del `$` de apertura todavía es texto.
+  const inMath = !!r && from > r.from && from < r.to;
+  // Un comando seguido de una letra se uniría a ella (\alphax): separar con espacio.
+  const next = view.state.sliceDoc(to, to + 1);
+  const insert = inMath ? latex + (/^\\[A-Za-z]+$/.test(latex) && /[A-Za-z]/.test(next) ? " " : "") : `$${latex}$`;
+  // \sqrt{}: el cursor dentro de las llaves.
+  const back = latex.endsWith("{}") ? (inMath ? 1 : 2) : 0;
+  view.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length - back }, userEvent: "input" });
+  view.focus();
+}
